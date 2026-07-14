@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>探視神隊友 - 每月1、3週五六日</title>
+  <meta name="theme-color" content="#fff7df">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #3b2a22; --muted: #6f6259; --line: #3b2a22; --bg: #fff7df;
+      --blue: #6bb7df; --green: #74b96f; --amber: #ffd66b;
+      font-family: "Century Gothic", "Microsoft JhengHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      background: radial-gradient(circle at 14% 12%, rgba(255,255,255,0.9) 0 34px, transparent 35px),
+                  radial-gradient(circle at 22% 14%, rgba(255,255,255,0.9) 0 24px, transparent 25px),
+                  radial-gradient(circle at 77% 10%, rgba(255,214,107,0.45) 0 48px, transparent 49px),
+                  linear-gradient(180deg, #dff5ff, #fff7df 46%, #f3f7d7), var(--bg);
+      color: var(--ink);
+    }
+    main { width: min(1160px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 42px; }
+    header {
+      position: relative; overflow: hidden; display: flex; justify-content: space-between; gap: 20px; align-items: end;
+      padding: 24px; border: 3px solid var(--line); border-radius: 22px 18px 24px 16px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.96) 0 66%, rgba(255,242,199,0.96) 66% 100%);
+      box-shadow: 8px 10px 0 rgba(96,67,44,0.18);
+    }
+    h1 { margin:0 0 8px; font-size: clamp(30px,5vw,52px); line-height:1; color:#6c8f3d; text-shadow:2px 3px 0 rgba(59,42,34,0.22); }
+    .grid { display: grid; grid-template-columns: minmax(0,1.05fr) minmax(330px,0.95fr); gap:18px; margin-top:20px; }
+    section, aside { background:white; border:3px solid var(--line); border-radius:20px 16px 24px 18px; padding:18px; box-shadow:7px 9px 0 rgba(96,67,44,0.16); }
+    h2 { margin:0 0 14px; font-size:19px; padding:5px 10px; border:3px solid var(--ink); border-radius:16px 12px 18px 14px; background:#fff2c7; box-shadow:3px 4px 0 rgba(96,67,44,0.16); transform:rotate(-0.7deg); display:inline-block; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    label { display:grid; gap:7px; color:var(--muted); font-size:14px; font-weight:800; }
+    input, select { width:100%; min-height:44px; border:2px solid var(--line); border-radius:14px; padding:9px 11px; font:inherit; font-weight:800; }
+    .calendar { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:12px; text-align:center; }
+    .calendar-header { font-weight:900; color:#6c8f3d; padding:8px 4px; background:#fff2c7; border-radius:8px; }
+    .day { padding:12px 6px; border:2px solid var(--line); border-radius:12px; min-height:72px; display:flex; flex-direction:column; justify-content:center; background:white; position:relative; font-weight:800; }
+    .day.dad { background:#e8f7ff; border-color:#6bb7df; box-shadow:inset 0 0 0 3px #a9e4f2; }
+    .day.dad::after { content:"爸"; position:absolute; top:6px; right:6px; font-size:12px; background:white; color:#1e88e5; border:2px solid #1e88e5; border-radius:50%; width:20px; height:20px; display:flex; align-items:center; justify-content:center; }
+    .result-list { margin-top:16px; padding:14px; background:#f7fbff; border:2px solid var(--line); border-radius:16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>探視神隊友</h1>
+        <p>每月第1週與第3週的週五、週六、週日 → 爸爸<br>若該月第一週從週六開始，則從下一週開始算第1週</p>
+      </div>
+      <div class="today-pill" id="todayText">本月</div>
+    </header>
+
+    <div class="grid">
+      <section>
+        <h2>選擇月份</h2>
+        <div class="form-grid">
+          <label>年份 <select id="year"></select></label>
+          <label>月份 <select id="month"></select></label>
+        </div>
+        <div style="margin-top:20px;text-align:center;">
+          <button onclick="calculate()" style="padding:14px 36px; font-size:18px; font-weight:900; background:#6bb7df; color:white; border:3px solid #3b2a22; border-radius:999px; box-shadow:5px 6px 0 #3b2a22;">計算該月探視日</button>
+		  <button onclick="calculateYear()" style="padding:14px 36px; font-size:18px; font-weight:900; background:#6bb7df; color:white; border:3px solid #3b2a22; border-radius:999px; box-shadow:5px 6px 0 #3b2a22;">計算全年探視日</button>
+		</div>
+        <div id="calendar" class="calendar"></div>
+      </section>
+
+      <aside>
+        <h2>本月爸爸探視日</h2>
+        <div class="result-list">
+          <strong id="summary" style="font-size:18px; color:#1e88e5;"></strong>
+          <ul id="dadDaysList"></ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  function init() {
+    const yearSel = $("year"), monthSel = $("month");
+    const now = new Date();
+    for (let y = now.getFullYear(); y <= now.getFullYear()+30; y++) {
+      const o = document.createElement("option");
+      o.value = y; o.textContent = y + " 年"; if(y === now.getFullYear()) o.selected = true;
+      yearSel.appendChild(o);
+    }
+    for (let m=1; m<=12; m++) {
+      const o = document.createElement("option");
+      o.value = m; o.textContent = m + " 月"; if(m === now.getMonth()+1) o.selected = true;
+      monthSel.appendChild(o);
+    }
+    $("todayText").textContent = `${now.getFullYear()} 年 ${now.getMonth()+1} 月`;
+    calculate();
+    yearSel.onchange = monthSel.onchange = calculate;
+  }
+
+  function calculate() {
+    const year = +$("year").value;
+    const month = +$("month").value - 1;
+    const firstDay = new Date(year, month, 1);
+    const startWD = firstDay.getDay();
+    const daysInMonth = new Date(year, month+1, 0).getDate();
+
+    const cal = $("calendar"); cal.innerHTML = "";
+    const list = $("dadDaysList"); list.innerHTML = "";
+    const summary = $("summary");
+
+    const title = summary.parentElement.previousElementSibling; // 抓到 <h2> 標題
+
+    ["日","一","二","三","四","五","六"].forEach(txt => {
+      const d = document.createElement("div");
+      d.className = "calendar-header"; d.textContent = txt; cal.appendChild(d);
+    });
+
+    for (let i = 0; i < startWD; i++) cal.appendChild(document.createElement("div"));
+
+    let dadDays = [];
+
+    // 找出所有週五、週六、週日
+    let fridays = [], saturdays = [], sundays = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      const wd = new Date(year, month, d).getDay();
+      if (wd === 5) fridays.push(d);
+      if (wd === 6) saturdays.push(d);
+      if (wd === 0) sundays.push(d);
+    }
+
+    if (startWD === 6) {
+      // 第一日是週六
+      dadDays.push(fridays[0], saturdays[1], sundays[1]);
+      dadDays.push(fridays[2], saturdays[3], sundays[3]);
+    } else if (startWD === 0) {
+      // 第一日是週日
+      dadDays.push(fridays[0], saturdays[0], sundays[1]);
+      dadDays.push(fridays[2], saturdays[2], sundays[3]);
+    } else {
+      // 一般情況
+      dadDays.push(fridays[0], saturdays[0], sundays[0]);
+      dadDays.push(fridays[2], saturdays[2], sundays[2]);
+    }
+
+    // 畫日曆
+    for (let d = 1; d <= daysInMonth; d++) {
+      const cell = document.createElement("div");
+      cell.className = "day";
+      cell.innerHTML = d;
+      if (dadDays.includes(d)) {
+        cell.classList.add("dad");
+      }
+      cal.appendChild(cell);
+    }
+
+    // 顯示結果
+    summary.textContent = `共 ${dadDays.length} 天爸爸探視日`;
+    dadDays.forEach(d => {
+      const wdName = ["日","一","二","三","四","五","六"][new Date(year,month,d).getDay()];
+      const li = document.createElement("li");
+      li.textContent = `${$("month").value} 月 ${d} 日（週${wdName}）`;
+      list.appendChild(li);
+    });
+	
+	// 更新 aside 標題與摘要
+    title.textContent = `${year} 年 ${month+1} 月爸爸探視日`;
+  }
+
+  window.onload = init;
+  
+  
+  function calculateYear() {
+    const year = +$("year").value;
+    const resultBox = $("dadDaysList");
+    const summary = $("summary");
+    const title = summary.parentElement.previousElementSibling; // 抓到 <h2> 標題
+    resultBox.innerHTML = "";
+    let allDays = [];
+
+    for (let month = 0; month < 12; month++) {
+      const firstDay = new Date(year, month, 1);
+      const startWD = firstDay.getDay();
+      const daysInMonth = new Date(year, month+1, 0).getDate();
+
+      let fridays = [], saturdays = [], sundays = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const wd = new Date(year, month, d).getDay();
+        if (wd === 5) fridays.push(d);
+        if (wd === 6) saturdays.push(d);
+        if (wd === 0) sundays.push(d);
+      }
+
+      let dadDays = [];
+      if (startWD === 6) {
+        dadDays.push(fridays[0], saturdays[1], sundays[1]);
+        dadDays.push(fridays[2], saturdays[3], sundays[3]);
+      } else if (startWD === 0) {
+        dadDays.push(fridays[0], saturdays[0], sundays[1]);
+        dadDays.push(fridays[2], saturdays[2], sundays[3]);
+      } else {
+        dadDays.push(fridays[0], saturdays[0], sundays[0]);
+        dadDays.push(fridays[2], saturdays[2], sundays[2]);
+      }
+
+      dadDays.forEach(d => {
+        const wdName = ["日","一","二","三","四","五","六"][new Date(year,month,d).getDay()];
+        const li = document.createElement("li");
+        li.textContent = `${month+1} 月 ${d} 日（週${wdName}）`;
+        resultBox.appendChild(li);
+        allDays.push(`${year}/${month+1}/${d}`);
+      });
+    }
+
+    // 更新標題與摘要
+    title.textContent = `${year} 年爸爸探視日`;
+    summary.textContent = `共 ${allDays.length} 天爸爸探視日`;
+  }
+</script>
+</body>
+</html>
